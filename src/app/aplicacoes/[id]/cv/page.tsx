@@ -23,7 +23,7 @@ export default async function TailoredCvPage({ params }: PageProps<"/aplicacoes/
   const jobText = jobTextOf(application);
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       <header className="space-y-1">
         <Link href="/" className="text-sm text-muted hover:text-foreground">
           ← Minhas aplicações
@@ -49,6 +49,7 @@ export default async function TailoredCvPage({ params }: PageProps<"/aplicacoes/
             // Re-checked on every view, so CVs saved before a validator fix still get flagged.
             violations: findFabrications(tailored.markdown, cv.markdown, cv.facts, jobText),
             reviewWords: findJobOnlyWords(tailored.markdown, cv.facts, jobText),
+            chat: tailored.chat,
           }
         }
         scoreBefore={scoreCv(cv.markdown, analysis.jobTechs)}

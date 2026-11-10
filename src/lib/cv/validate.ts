@@ -47,6 +47,21 @@ export function findBridgeFabrications(text: string, facts: string, jobTechs: st
     .map((t) => `Nota cita tecnologia que não está no seu CV nem na vaga: ${t}`);
 }
 
+/**
+ * A "Sobre mim" note written by the AI from the chat: every technology and number in it must come from what the
+ * candidate said (or already had in their notes), so the model can't slip invented facts in through a note.
+ */
+export function findNoteFabrications(note: string, allowed: string): string[] {
+  const techs = new Set(extractTechnologies(allowed));
+  const nums = new Set(numbers(allowed));
+  return [
+    ...extractTechnologies(note)
+      .filter((t) => !techs.has(t))
+      .map((t) => `Nota cita tecnologia que você não mencionou: ${t}`),
+    ...[...new Set(numbers(note))].filter((n) => !nums.has(n)).map((n) => `Nota cita número que você não mencionou: ${n}`),
+  ];
+}
+
 // Common words that say nothing about the candidate; everything else copied from the job is worth a look.
 const STOPWORDS = new Set(
   "about above after again against also among área através being before below between both cada como contra could desde dessa desse desta deste does doing during each entre essa esse esta este estar estão from further have having into isso mais mesmo muito nossa nosso other para pela pelo pelas pelos porque quando sobre suas seus such than that their them then there these they this those through under until very well were what when where which while will with would your você vocês sendo será serão também todas todos toda todo uma umas uns".split(" "),

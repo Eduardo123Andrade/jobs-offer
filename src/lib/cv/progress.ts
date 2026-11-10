@@ -36,3 +36,30 @@ export function progressLabel(e: CvProgress): string {
       return "Pronto";
   }
 }
+
+export type CvJobResult = { ok: true } | { ok: false; error: string; violations?: string[] };
+
+/** Client side of a streamed CV job: feeds each progress event to `onProgress` and resolves with the outcome. */
+export async function readCvStream(res: Response, onProgress: (event: CvProgress, elapsedMs: number) => void): Promise<CvJobResult> {
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({}));
+    return { ok: false, error: body.error ?? `Erro ${res.status}` };
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const raw of lines) {
+      if (!raw.trim()) continue;
+      const line = JSON.parse(raw) as CvStreamLine;
+      if (line.type === "progress") onProgress(line.event, line.elapsedMs);
+      else if (line.type === "error") return { ok: false, error: line.error, violations: line.violations };
+      else return { ok: true };
+    }
+  }
+  return { ok: false, error: "A conexão terminou antes do fim." };
+}

@@ -68,6 +68,12 @@ Em cada aplicação, o botão **CV** abre `/aplicacoes/:id/cv`:
    - **avisa** ("Confira antes de enviar") sobre palavras da vaga que a IA usou e não estão nos seus fatos — podem descrever algo que você fez, só você sabe;
    - roda de novo a cada visualização e antes de baixar o PDF.
 5. **PDF** no mesmo layout de uma coluna do CV original (`wkhtmltopdf`), salvo em `cv/aplicacoes/<id>-<empresa>.pdf` e registrado como o CV enviado da aplicação. Gerar de novo substitui o arquivo.
+6. **Pedir edições à IA:** depois de gerado, um chat na coluna à direita do CV recebe pedidos em linguagem natural. A IA lê o CV, o "Sobre mim" e a vaga, e age com ações internas executadas pelo servidor (`src/lib/cv/chat.ts`):
+   - `edit_cv`: troca trechos exatos do CV (find/replace), então o resto fica intacto; pode acrescentar algo ao cabeçalho (ex.: "Disponível para realocação"), mas nome, email e links ficam como estão;
+   - `create_note` / `update_note`: cria ou edita notas do "Sobre mim" (marcadas para usar no CV) **só com o que você disse no chat**. Por exemplo, "estou disponível para realocação, coloca no CV" vira uma nota e entra no CV na mesma resposta;
+   - perguntas ("quais notas eu tenho?") são respondidas sem alterar nada.
+
+   Nada é gravado até todas as ações passarem nas checagens: a validação anti-invenção (contra os fatos já com as notas novas), os títulos de seção iguais e as notas sem tecnologia ou número que você não tenha dito. Se algo não passar, a IA recebe a lista e tenta mais uma vez; se falhar de novo, nada muda e o motivo aparece no chat. Cada resposta lista o que foi feito. Notas desmarcadas ("não usar no CV") continuam invisíveis para a IA. A conversa fica salva e recomeça ao gerar o CV de novo.
 
 **Fatos** = `cv/cv-en.md` + `cv/cv-pt.md` + blocos do "Sobre mim" marcados. A pasta `cv/` fica fora do git.
 
@@ -96,5 +102,6 @@ Precisa também do `wkhtmltopdf` no PATH e dos CVs em markdown em `cv/cv-en.md` 
 | POST | `/api/scrape` `{ "url": "..." }` | Extrai dados de uma vaga |
 | GET / POST | `/api/profile-notes`, PATCH / DELETE `/api/profile-notes/:id` | Blocos do "Sobre mim" |
 | POST | `/api/applications/:id/tailored-cv` | Gera o CV adaptado (Gemini ou Claude CLI); resposta em NDJSON com o progresso |
+| POST | `/api/applications/:id/tailored-cv/chat` | Mensagem do chat (`{ message }`): edita o CV e cria/edita notas do Sobre mim; resposta em NDJSON com o progresso |
 | GET | `/api/applications/:id/tailored-cv/pdf` | Baixa o CV adaptado em PDF (409 se não passar na validação) |
 | GET | `/api/applications/:id/cv-file` | Abre o arquivo do CV enviado (`cvPath`) |

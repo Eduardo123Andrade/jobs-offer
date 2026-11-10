@@ -43,6 +43,13 @@
       "when": 1790959075461,
       "tag": "0005_cultured_lady_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794321062952,
+      "tag": "0006_green_night_nurse",
+      "breakpoints": true
     }
   ]
 }

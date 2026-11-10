@@ -9,6 +9,8 @@ import type { CvLanguage } from "./analyze";
 export const CV_DIR = path.resolve(process.env.CV_DIR ?? path.join(process.cwd(), "cv"));
 const FILES: Record<CvLanguage, string> = { en: "cv-en.md", pt: "cv-pt.md" };
 
+type CvNote = { title: string; content: string };
+
 export type CvSource = { language: CvLanguage; markdown: string; facts: string };
 
 async function tryRead(file: string) {
@@ -19,8 +21,10 @@ async function tryRead(file: string) {
   }
 }
 
-export async function loadCv(language: CvLanguage): Promise<CvSource> {
-  const [en, pt, notes] = await Promise.all([tryRead(FILES.en), tryRead(FILES.pt), listCvNotes()]);
+/** `notes` replaces the saved "Sobre mim" notes, to check facts before a change to them is saved. */
+export async function loadCv(language: CvLanguage, notes?: CvNote[]): Promise<CvSource> {
+  const [en, pt, savedNotes] = await Promise.all([tryRead(FILES.en), tryRead(FILES.pt), notes ? null : listCvNotes()]);
+  notes ??= savedNotes!;
   const wanted = language === "en" ? en : pt;
   const fallback = language === "en" ? pt : en;
   const markdown = wanted ?? fallback;

@@ -50,6 +50,11 @@ export const profileNotes = pgTable("profile_notes", {
 export type ProfileNote = typeof profileNotes.$inferSelect;
 
 export type CvBridge = { tech: string; basedOn: string[]; pitch: string; studyPlan: string };
+/**
+ * One turn of the "ask the AI for edits" chat on a tailored CV. `edited`: the CV was changed by this answer;
+ * `actions`: what the AI did (CV edit, "Sobre mim" notes created/edited), shown under its reply.
+ */
+export type CvChatMessage = { role: "user" | "assistant"; content: string; at: string; edited?: boolean; actions?: string[] };
 export type CvAnalysis = { language: "en" | "pt"; jobTechs: string[]; matched: string[]; fromOtherCv: string[]; missing: string[]; score: number };
 
 /** Latest CV tailored for an application (one per application, regenerating replaces it). */
@@ -65,6 +70,8 @@ export const tailoredCvs = pgTable("tailored_cvs", {
   changes: jsonb("changes").$type<string[]>().notNull().default([]),
   analysis: jsonb("analysis").$type<CvAnalysis>().notNull(),
   model: text("model").notNull(),
+  /** Edit requests made after generating. Regenerating the CV starts a fresh chat. */
+  chat: jsonb("chat").$type<CvChatMessage[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

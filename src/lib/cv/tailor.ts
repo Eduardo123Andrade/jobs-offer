@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { applications, tailoredCvs, type Application, type CvBridge } from "@/db/schema";
+import { applications, tailoredCvs, type Application, type CvAnalysis, type CvBridge } from "@/db/schema";
 import { analyzeFit, detectLanguage } from "./analyze";
 import { askAi, modelTag, parseJsonAnswer } from "./ai";
 import type { CvProgress } from "./progress";
@@ -80,6 +80,7 @@ export async function tailorCv(a: Application, onProgress: (e: CvProgress) => vo
         changes: answer.changes ?? [],
         analysis,
         model: modelTag(model),
+        chat: [],
         createdAt: new Date(),
       };
       const [row] = await db
@@ -88,9 +89,7 @@ export async function tailorCv(a: Application, onProgress: (e: CvProgress) => vo
         .onConflictDoUpdate({ target: tailoredCvs.applicationId, set: values })
         .returning();
       onProgress({ step: "pdf" });
-      // Keep the exact file on disk and record it as the CV sent to this job.
-      const cvPath = await saveTailoredPdf(a.id, a.company, await renderPdf(cvDocument(markdown, cv.language)));
-      await db.update(applications).set({ cvPath, updatedAt: new Date() }).where(eq(applications.id, a.id));
+      const cvPath = await savePdf(a, markdown, cv.language);
       onProgress({ step: "done" });
       return { ...row, cvPath };
     }
@@ -100,6 +99,13 @@ export async function tailorCv(a: Application, onProgress: (e: CvProgress) => vo
       .join("\n")}\nRemove every one of these and answer again.`;
   }
   throw new FabricationError(violations);
+}
+
+/** Keeps the exact file on disk and records it as the CV sent to this job. */
+export async function savePdf(a: Application, markdown: string, language: CvAnalysis["language"]) {
+  const cvPath = await saveTailoredPdf(a.id, a.company, await renderPdf(cvDocument(markdown, language)));
+  await db.update(applications).set({ cvPath, updatedAt: new Date() }).where(eq(applications.id, a.id));
+  return cvPath;
 }
 
 function buildContext(cv: string, facts: string, jobText: string, a: Application) {

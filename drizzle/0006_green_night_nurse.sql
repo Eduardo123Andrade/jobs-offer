@@ -1,0 +1,1 @@
+ALTER TABLE "tailored_cvs" ADD COLUMN "chat" jsonb DEFAULT '[]'::jsonb NOT NULL;

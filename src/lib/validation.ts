@@ -91,3 +91,7 @@ export const profileNoteInput = z.object({
 export const profileNotePatch = z.object(profileNoteFields).partial();
 
 export type ProfileNoteInput = z.infer<typeof profileNoteInput>;
+
+export const cvChatInput = z.object({
+  message: z.string().trim().min(1, "Escreva o que quer mudar").max(2000, "Mensagem longa demais (máx. 2000 caracteres)"),
+});
