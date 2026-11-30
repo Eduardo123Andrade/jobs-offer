@@ -6,6 +6,7 @@ import { analyzeFit, detectLanguage } from "./analyze";
 import { askAi, modelTag, parseJsonAnswer } from "./ai";
 import type { CvProgress } from "./progress";
 import { cvDocument, renderPdf } from "./pdf";
+import { findLengthIssue, findReviewIssues, REVIEW_RULES } from "./review";
 import { cvHeader, loadCv, saveTailoredPdf, withHeader } from "./source";
 import { findBridgeFabrications, findFabrications } from "./validate";
 
@@ -47,6 +48,8 @@ export async function tailorCv(a: Application, onProgress: (e: CvProgress) => vo
   let feedback = "";
   let violations: string[] = [];
   let model: string | undefined;
+  // First answer with no fabrications, kept in case the retry for review issues comes back worse.
+  let fallback: { answer: AiAnswer; markdown: string; bridges: CvBridge[]; pdf: Buffer; model: string } | null = null;
   // One retry: on violations, the model gets the exact list of what it must remove.
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await askAi(instruction + feedback, context, model, (e) =>
@@ -72,38 +75,62 @@ export async function tailorCv(a: Application, onProgress: (e: CvProgress) => vo
       ...bridges.flatMap((b) => findBridgeFabrications(`${b.pitch}\n${b.basedOn.join(", ")}`, cv.facts, analysis.jobTechs)),
     ];
     if (!violations.length) {
-      const values = {
-        applicationId: a.id,
-        language: cv.language,
-        markdown,
-        bridges,
-        changes: answer.changes ?? [],
-        analysis,
-        model: modelTag(model),
-        chat: [],
-        createdAt: new Date(),
-      };
-      const [row] = await db
-        .insert(tailoredCvs)
-        .values(values)
-        .onConflictDoUpdate({ target: tailoredCvs.applicationId, set: values })
-        .returning();
-      onProgress({ step: "pdf" });
-      const cvPath = await savePdf(a, markdown, cv.language);
-      onProgress({ step: "done" });
-      return { ...row, cvPath };
+      // Nothing invented: now the quality rules from the CV review. These alone never discard a CV, they get
+      // one retry and, if the model insists, the first clean answer is saved and the page lists what's left.
+      const pdf = await renderPdf(cvDocument(markdown, cv.language));
+      const issues = [...findReviewIssues(markdown, cv.markdown), findLengthIssue(pdf)].filter((i) => i !== null);
+      fallback ??= { answer, markdown, bridges, pdf, model: reply.model };
+      if (!issues.length || attempt === 1) {
+        const ok = issues.length ? fallback : { answer, markdown, bridges, pdf, model: reply.model };
+        return save(a, cv.language, analysis, ok, onProgress);
+      }
+      onProgress({ step: "rejected", violations: issues });
+      feedback = `\n\nYOUR PREVIOUS ANSWER BROKE THE STYLE RULES of the candidate's CV review:\n${issues
+        .map((v) => `- ${v}`)
+        .join("\n")}\nFix every one of these and answer again (same facts, same JSON format).`;
+      continue;
     }
     onProgress({ step: "rejected", violations });
     feedback = `\n\nYOUR PREVIOUS ANSWER WAS REJECTED because it contained information not present in CANDIDATE FACTS:\n${violations
       .map((v) => `- ${v}`)
       .join("\n")}\nRemove every one of these and answer again.`;
   }
+  if (fallback) return save(a, cv.language, analysis, fallback, onProgress);
   throw new FabricationError(violations);
 }
 
+async function save(
+  a: Application,
+  language: CvAnalysis["language"],
+  analysis: CvAnalysis,
+  ok: { answer: AiAnswer; markdown: string; bridges: CvBridge[]; pdf: Buffer; model: string },
+  onProgress: (e: CvProgress) => void,
+) {
+  const values = {
+    applicationId: a.id,
+    language,
+    markdown: ok.markdown,
+    bridges: ok.bridges,
+    changes: ok.answer.changes ?? [],
+    analysis,
+    model: modelTag(ok.model),
+    chat: [],
+    createdAt: new Date(),
+  };
+  const [row] = await db
+    .insert(tailoredCvs)
+    .values(values)
+    .onConflictDoUpdate({ target: tailoredCvs.applicationId, set: values })
+    .returning();
+  onProgress({ step: "pdf" });
+  const cvPath = await savePdf(a, ok.markdown, language, ok.pdf);
+  onProgress({ step: "done" });
+  return { ...row, cvPath };
+}
+
 /** Keeps the exact file on disk and records it as the CV sent to this job. */
-export async function savePdf(a: Application, markdown: string, language: CvAnalysis["language"]) {
-  const cvPath = await saveTailoredPdf(a.id, a.company, await renderPdf(cvDocument(markdown, language)));
+export async function savePdf(a: Application, markdown: string, language: CvAnalysis["language"], pdf?: Buffer) {
+  const cvPath = await saveTailoredPdf(a.id, a.company, pdf ?? (await renderPdf(cvDocument(markdown, language))));
   await db.update(applications).set({ cvPath, updatedAt: new Date() }).where(eq(applications.id, a.id));
   return cvPath;
 }
@@ -130,6 +157,8 @@ HARD RULES (a program verifies them and rejects violations):
 3. Never claim, even indirectly, experience with: ${an.missing.join(", ") || "(none)"}. Do not mention these anywhere in the CV.
 4. Keep the markdown structure of BASE CV: header block unchanged, the same sections, every "### " heading kept verbatim and in the same order, same dates.
 5. Write the CV in ${lang}. Keep it concise (max ~2 pages).
+
+${REVIEW_RULES}
 
 WHAT YOU SHOULD DO to raise the ATS match:
 - Rewrite the summary to lead with the facts most relevant to this job, using the posting's own wording where it describes something the candidate really did.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { CvAnalysis, CvBridge, CvChatMessage } from "@/db/schema";
 import { readCvStream } from "@/lib/cv/progress";
 import { CvChat } from "./cv-chat";
@@ -16,6 +16,8 @@ type Tailored = {
   scoreAfter: number;
   violations: string[];
   reviewWords: string[];
+  /** Rules from the CV review (review.ts) that this CV breaks. */
+  reviewIssues: string[];
   chat: CvChatMessage[];
 };
 
@@ -23,12 +25,14 @@ type Props = {
   applicationId: number;
   cvPath: string | null;
   hasJobText: boolean;
+  /** Starts generating as soon as the page opens (right after saving a new job). */
+  autoStart?: boolean;
   analysis: CvAnalysis;
   tailored: Tailored | null;
   scoreBefore: number;
 };
 
-export function TailorCv({ applicationId, cvPath, hasJobText, analysis, tailored, scoreBefore }: Props) {
+export function TailorCv({ applicationId, cvPath, hasJobText, autoStart = false, analysis, tailored, scoreBefore }: Props) {
   const router = useRouter();
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<{ message: string; violations?: string[] } | null>(null);
@@ -63,6 +67,16 @@ export function TailorCv({ applicationId, cvPath, hasJobText, analysis, tailored
       setGenerating(false);
     }
   }
+
+  // Runs once: drops ?gerar=1 from the URL so a reload doesn't start another (paid, slow) run.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || !hasJobText || autoStarted.current) return;
+    autoStarted.current = true;
+    router.replace(`/aplicacoes/${applicationId}/cv`, { scroll: false });
+    generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, hasJobText]);
 
   async function copyMarkdown() {
     if (!tailored) return;
@@ -173,6 +187,18 @@ export function TailorCv({ applicationId, cvPath, hasJobText, analysis, tailored
           <p className="font-medium text-red-600 dark:text-red-400">Este CV tem informações que não estão no seu CV original. Gere de novo antes de usar.</p>
           <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">
             {tailored.violations.map((v) => (
+              <li key={v}>{v}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {tailored && tailored.reviewIssues.length > 0 && (
+        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="font-medium text-amber-700 dark:text-amber-400">Fora do padrão da análise do currículo</p>
+          <p className="mt-1 text-xs text-muted">Correções que a análise pediu e que este CV desfez. Peça no chat para corrigir ou gere de novo.</p>
+          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">
+            {tailored.reviewIssues.map((v) => (
               <li key={v}>{v}</li>
             ))}
           </ul>

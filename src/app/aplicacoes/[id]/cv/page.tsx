@@ -7,14 +7,16 @@ import { getApplication } from "@/lib/applications";
 import { scoreCv } from "@/lib/cv/analyze";
 import { cvToHtml } from "@/lib/cv/pdf";
 import { analyzeApplication, getTailoredCv, jobTextOf } from "@/lib/cv/tailor";
+import { findReviewIssues } from "@/lib/cv/review";
 import { findFabrications, findJobOnlyWords } from "@/lib/cv/validate";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "CV adaptado" };
 
-export default async function TailoredCvPage({ params }: PageProps<"/aplicacoes/[id]/cv">) {
+export default async function TailoredCvPage({ params, searchParams }: PageProps<"/aplicacoes/[id]/cv">) {
   const id = parseId((await params).id);
+  const autoStart = (await searchParams).gerar === "1";
   const application = id && (await getApplication(id));
   if (!application) notFound();
 
@@ -37,6 +39,7 @@ export default async function TailoredCvPage({ params }: PageProps<"/aplicacoes/
         applicationId={application.id}
         cvPath={application.cvPath}
         hasJobText={hasJobText}
+        autoStart={autoStart && !tailored}
         analysis={analysis}
         tailored={
           tailored && {
@@ -49,6 +52,7 @@ export default async function TailoredCvPage({ params }: PageProps<"/aplicacoes/
             // Re-checked on every view, so CVs saved before a validator fix still get flagged.
             violations: findFabrications(tailored.markdown, cv.markdown, cv.facts, jobText),
             reviewWords: findJobOnlyWords(tailored.markdown, cv.facts, jobText),
+            reviewIssues: findReviewIssues(tailored.markdown, cv.markdown),
             chat: tailored.chat,
           }
         }

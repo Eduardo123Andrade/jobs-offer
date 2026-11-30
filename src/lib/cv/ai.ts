@@ -3,9 +3,9 @@ import * as claude from "./claude";
 import { QuotaError } from "./cli";
 import * as gemini from "./gemini";
 
-// Which CLI tailors the CV: CV_AI_PROVIDER=gemini (default) or claude.
+// Which CLI tailors the CV: CV_AI_PROVIDER=claude (default) or gemini.
 const providers = { gemini, claude };
-const providerKey = (process.env.CV_AI_PROVIDER || "gemini").toLowerCase();
+const providerKey = (process.env.CV_AI_PROVIDER || "claude").toLowerCase();
 
 // Free-tier keys and subscriptions have usage limits per model. Once a model answers 429, skip it for a
 // while instead of paying its failure on every generation. In memory only: a server restart forgets it.
@@ -25,7 +25,7 @@ export async function askAi(
   onEvent?: (e: { kind: "try" | "failed"; model: string; reason?: string }) => void,
 ): Promise<AiAnswer> {
   const provider = providers[providerKey as keyof typeof providers];
-  if (!provider) throw new Error(`CV_AI_PROVIDER inválido: "${providerKey}". Use "gemini" ou "claude".`);
+  if (!provider) throw new Error(`CV_AI_PROVIDER inválido: "${providerKey}". Use "claude" ou "gemini".`);
 
   const models = [...provider.models];
   if (prefer) models.sort((a, b) => Number(label(b.model) === prefer) - Number(label(a.model) === prefer));

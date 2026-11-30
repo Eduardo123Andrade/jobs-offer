@@ -111,8 +111,14 @@ export function ApplicationForm({ open, onClose, application, platforms, locatio
       setFormError(body.error ?? "Erro ao salvar");
       return;
     }
+    const saved = (await res.json().catch(() => null)) as Application | null;
     startTransition(() => {
-      router.refresh();
+      // A new job with a description goes straight to its CV page, which starts tailoring the base CV on its own.
+      if (!application && saved?.id && (saved.description || saved.responsibilities)) {
+        router.push(`/aplicacoes/${saved.id}/cv?gerar=1`);
+      } else {
+        router.refresh();
+      }
       onClose();
     });
   }

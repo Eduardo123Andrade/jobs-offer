@@ -8,6 +8,7 @@ import { askAi, modelTag, parseJsonAnswer } from "./ai";
 import type { CvProgress } from "./progress";
 import { cvHeader, loadCv } from "./source";
 import { analyzeApplication, getTailoredCv, jobTextOf, savePdf } from "./tailor";
+import { findReviewIssues, REVIEW_RULES } from "./review";
 import { findFabrications, findNoteFabrications } from "./validate";
 
 /**
@@ -78,6 +79,8 @@ export async function editTailoredCv(a: Application, message: string, onProgress
         ...findFabrications(plan.markdown, cv.markdown, facts, jobText),
         ...findStructureChanges(plan.markdown, current.markdown),
         ...findHeaderChanges(cvHeader(plan.markdown), cvHeader(current.markdown)),
+        // Only what this edit breaks, so an issue already in the CV doesn't block unrelated requests.
+        ...newItems(findReviewIssues(plan.markdown, cv.markdown), findReviewIssues(current.markdown, cv.markdown)),
       ];
     }
     if (!plan.problems.length) break;
@@ -244,6 +247,9 @@ HARD RULES FOR THE CV (a program verifies them and rejects violations):
 4. In the header block (before the first "---") keep the name, email and links exactly as they are; you may add to it only what the candidate asks (e.g. availability for relocation at the end of the location line). Keep every "## " and "### " heading verbatim and in order, and the same dates. Change only what the candidate asked for (plus what is strictly needed to keep the CV coherent).
 5. The CV is written in ${lang} and must stay in ${lang}, even though the candidate writes to you in Portuguese. Never translate it unless explicitly asked.
 
+${REVIEW_RULES}
+(Unless the candidate explicitly asks otherwise, every edit must keep these.)
+
 If the message is a question (including about what is in the CV or notes), answer it from what you read and return no actions.
 
 In "reply", talk to the candidate as "você", say what you did (or why not), and call CANDIDATE FACTS "seu CV e o Sobre mim".
@@ -251,3 +257,5 @@ In "reply", talk to the candidate as "você", say what you did (or why not), and
 Answer with ONLY a JSON object, no prose:
 {"reply": "<short answer in Brazilian Portuguese>", "actions": [<tool calls, or empty>]}`;
 }
+
+const newItems = (after: string[], before: string[]) => after.filter((i) => !before.includes(i));

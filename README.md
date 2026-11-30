@@ -61,12 +61,13 @@ Cada bloco tem **"Usar no CV adaptado"** (marcado por padrão): marcado, o texto
 Em cada aplicação, o botão **CV** abre `/aplicacoes/:id/cv`:
 
 1. **Compatibilidade (sem IA):** compara as tecnologias da vaga com as suas e separa o que você tem, o que está só no CV do outro idioma ou no "Sobre mim" (a IA vai incluir) e o que você não tem (nunca entra no CV).
-2. **Adaptar com IA:** o [Gemini CLI](https://github.com/google-gemini/gemini-cli) ou o [Claude Code](https://docs.claude.com/en/docs/claude-code) (escolha com `CV_AI_PROVIDER`) reescreve resumo, ordem de skills e bullets com o vocabulário da vaga, no idioma da vaga. Para cada tecnologia que falta, escreve uma nota (fora do CV) de como sua experiência ajuda a aprendê-la, com um plano de estudo.
+2. **Adaptar com IA:** o [Claude Code](https://docs.claude.com/en/docs/claude-code) (padrão) ou o [Gemini CLI](https://github.com/google-gemini/gemini-cli) (escolha com `CV_AI_PROVIDER`) reescreve resumo, ordem de skills e bullets com o vocabulário da vaga, no idioma da vaga. Para cada tecnologia que falta, escreve uma nota (fora do CV) de como sua experiência ajuda a aprendê-la, com um plano de estudo.
 3. **Progresso ao vivo:** cada etapa aparece na página com cronômetro (e no terminal do `pnpm dev` como `[cv #id] ...`).
 4. **Validação anti-invenção** (`src/lib/cv/validate.ts`):
    - **bloqueia** o CV (a IA recebe a lista e tenta mais uma vez; se insistir, nada é salvo) se tiver tecnologia, número/métrica, experiência ou termo da vaga que não esteja nos seus fatos;
    - **avisa** ("Confira antes de enviar") sobre palavras da vaga que a IA usou e não estão nos seus fatos — podem descrever algo que você fez, só você sabe;
    - roda de novo a cada visualização e antes de baixar o PDF.
+4. **Padrão da análise do currículo** (`src/lib/cv/review.ts`): as correções da análise profissional aplicadas no CV base (V5) viram regras no prompt e uma checagem do resultado — "IaC" e não "laC", "engineers" e não "developers", nada de "Software Lead", métricas dos bullets de experiência em negrito, linhas de contexto/data das empresas intactas, inglês com nível CEFR, sem escala vaga ("thousands of users"), sem verbos fracos ("Owned and managed"), linha "Stack:" com separadores e no máximo 2 páginas. Se a IA quebrar alguma, ela recebe a lista e tenta de novo; se insistir, o CV é salvo assim mesmo (não é invenção) e a página mostra "Fora do padrão da análise do currículo". No chat, só bloqueia o que a própria edição quebrar.
 5. **PDF** no mesmo layout de uma coluna do CV original (`wkhtmltopdf`), salvo em `cv/aplicacoes/<id>-<empresa>.pdf` e registrado como o CV enviado da aplicação. Gerar de novo substitui o arquivo.
 6. **Pedir edições à IA:** depois de gerado, um chat na coluna à direita do CV recebe pedidos em linguagem natural. A IA lê o CV, o "Sobre mim" e a vaga, e age com ações internas executadas pelo servidor (`src/lib/cv/chat.ts`):
    - `edit_cv`: troca trechos exatos do CV (find/replace), então o resto fica intacto; pode acrescentar algo ao cabeçalho (ex.: "Disponível para realocação"), mas nome, email e links ficam como estão;
@@ -84,8 +85,8 @@ Em cada aplicação, o botão **CV** abre `/aplicacoes/:id/cv`:
 ### Configuração
 
 ```bash
-npm i -g @google/gemini-cli   # depois rode `gemini` uma vez para logar (ou use GEMINI_API_KEY)
-npm i -g @anthropic-ai/claude-code   # se for usar CV_AI_PROVIDER=claude; rode `claude` uma vez para logar
+npm i -g @anthropic-ai/claude-code   # padrão; rode `claude` uma vez para logar
+npm i -g @google/gemini-cli   # só se for usar CV_AI_PROVIDER=gemini; rode `gemini` uma vez para logar (ou use GEMINI_API_KEY)
 cp .env.example .env.local     # segredos e opções; .env.local fica fora do git
 ```
 
